@@ -85,6 +85,34 @@ test('rows the explorer adds later get icons', async () => {
   expect(iconOf('Places/Docks/Bob.md')).toBeNull()
 })
 
+test('rows the explorer adds before setting their data-path get icons once it is set', async () => {
+  const { explorer, iconOf, folderIcons } = await setup()
+  explorer.querySelector('[data-path="Places"] + .nav-folder-children')!.insertAdjacentHTML('beforeend', folder('Places/Docks', file('Places/Docks.md')).replaceAll(/ data-path="[^"]*"/g, ''))
+  await new Promise((resolve) => setTimeout(resolve))
+  const [docksFolder, docksFile] = Array.from(explorer.querySelectorAll('.tree-item-self:not([data-path])'))
+  docksFolder!.setAttribute('data-path', 'Places/Docks')
+  docksFile!.setAttribute('data-path', 'Places/Docks.md')
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(folderIcons('Places/Docks')).toEqual(['folder-closed', 'folder-open'])
+  expect(iconOf('Places/Docks.md')?.dataset.renderer).toBe('location')
+})
+
+test('file and folder icons and names at the same depth line up', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  style.textContent = ':root { --icon-s: 16px; --size-4-4: 16px; --size-4-5: 20px } .tree-item-self { display: flex; align-items: baseline; padding-inline-start: 24px } .tree-item-self .tree-item-icon { position: absolute; margin-inline-start: calc(-1 * var(--size-4-5)); width: var(--size-4-4); display: flex; justify-content: center } .saga-file-icon .svg-icon { display: block }'
+  const { explorer, iconOf } = await setup()
+  explorer.insertAdjacentHTML('beforeend', file('Characters/Ada.md').replace('nav-file', 'nav-file root'))
+  await new Promise((resolve) => setTimeout(resolve))
+  const fileTitle = explorer.querySelector('.root > .nav-file-title')!
+  const fileIcon = fileTitle.querySelector(':scope > .saga-file-icon')!
+  const folderIcon = iconOf('Characters')!.querySelector('.saga-folder-closed')!
+  folderIcon.innerHTML = fileIcon.innerHTML = '<svg class="svg-icon"></svg>'
+  const left = (el: Element) => el.getBoundingClientRect().left
+  expect(left(fileIcon.firstElementChild!)).toBeCloseTo(left(folderIcon.firstElementChild!), 0)
+  expect(left(fileTitle.querySelector('.tree-item-inner')!)).toBeCloseTo(left(explorer.querySelector('[data-path="Characters"] > .tree-item-inner')!), 0)
+  style.remove()
+})
+
 test('a type change redraws that note; unloading removes every icon', async () => {
   const { app, explorer, plugin, iconOf } = await setup()
   app.addFile('Notes/Plain.md', '---\ntype: character\n---\n')

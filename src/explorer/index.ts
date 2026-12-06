@@ -36,14 +36,17 @@ export function registerFileIcons(plugin: Plugin, config: ConfigStore, prefs: Pr
   }
 
   const observer = new MutationObserver((records) => {
-    for (const record of records) for (const node of Array.from(record.addedNodes)) if (node.nodeType === Node.ELEMENT_NODE) titlesIn(node as Element).forEach(draw)
+    for (const record of records) {
+      if (record.type === 'attributes') titlesIn(record.target as Element).forEach(draw)
+      else for (const node of Array.from(record.addedNodes)) if (node.nodeType === Node.ELEMENT_NODE) titlesIn(node as Element).forEach(draw)
+    }
   })
   const watch = (): void => {
     for (const leaf of app.workspace.getLeavesOfType(EXPLORER_VIEW)) {
       const el = leaf.view.containerEl
       if (explorers.has(el)) continue
       explorers.add(el)
-      observer.observe(el, { childList: true, subtree: true })
+      observer.observe(el, { childList: true, subtree: true, attributeFilter: ['data-path'] })
       titlesIn(el).forEach(draw)
     }
   }
